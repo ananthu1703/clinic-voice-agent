@@ -37,6 +37,7 @@ async def end_call(
     turn_latencies: list[dict[str, float | None]],
     patient_id: UUID | None,
     emergency: bool,
+    usage: dict[str, Any] | None = None,
 ) -> None:
     call = (await session.exec(select(CallLog).where(CallLog.call_id == call_id))).one()
     call.status = CallStatus.ENDED
@@ -46,5 +47,6 @@ async def end_call(
     call.turn_latencies = turn_latencies
     call.patient_id = patient_id
     call.emergency = emergency
+    call.usage = usage or {}
     await notify(session, "calls")
     await session.commit()

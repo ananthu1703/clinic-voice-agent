@@ -335,14 +335,21 @@ function CallView({ id, version }: { id: string; version: number }) {
   if (call.status === "active") return <p className="pb-3 text-xs text-zinc-500">The call is still in progress.</p>;
   return (
     <div className="flex flex-col gap-3 pb-4">
-      <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="grid grid-cols-2 gap-2 text-center">
         <Stat label="Typical (p50)" value={call.p50_ms} />
         <Stat label="Slowest (p95)" value={call.p95_ms} />
         <div className="rounded-lg bg-zinc-50 p-2 dark:bg-zinc-900">
           <p className="text-lg font-semibold">{call.turns}</p>
           <p className="text-xs text-zinc-500">Turns</p>
         </div>
+        <div className="rounded-lg bg-zinc-50 p-2 dark:bg-zinc-900" title={costBreakdown(call)}>
+          <p className="text-lg font-semibold">{call.cost_usd ? "$" + call.cost_usd.total.toFixed(3) : "–"}</p>
+          <p className="text-xs text-zinc-500">Cost at list price*</p>
+        </div>
       </div>
+      <p className="text-xs text-zinc-500">
+        * Runs on free tiers, so the real cost is $0. Estimate from published prices (checked Dec 11, 2026).
+      </p>
       <LatencyChart turns={call.turn_latencies} />
       {call.actions.length > 0 && (
         <p className="text-xs">
@@ -359,6 +366,17 @@ function CallView({ id, version }: { id: string; version: number }) {
       </div>
     </div>
   );
+}
+
+function costBreakdown(call: CallDetail): string | undefined {
+  const c = call.cost_usd;
+  if (!c) return undefined;
+  return [
+    "AI $" + c.llm,
+    "speech-to-text $" + c.speech_to_text,
+    "voice $" + c.text_to_speech,
+    "platform $" + c.voice_platform,
+  ].join(" · ");
 }
 
 function Stat({ label, value }: { label: string; value: number | null }) {

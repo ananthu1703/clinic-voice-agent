@@ -104,6 +104,7 @@ async def test_call_log_reports_latency_percentiles(
         turn_latencies=[{"total": t} for t in (1.0, 1.2, 1.4, 2.0)] + [{"total": None}],
         patient_id=clinic_data["emily"].id,
         emergency=False,
+        usage={"llm_model": "openai/gpt-oss-120b", "llm_input_tokens": 10_000, "call_seconds": 60},
     )
 
     with TestClient(app) as client:
@@ -115,6 +116,8 @@ async def test_call_log_reports_latency_percentiles(
     assert (summary["p50_ms"], summary["p95_ms"]) == (1400, 2000)
     assert summary["patient_name"] == "Emily Carter"
     assert detail["transcript"][0]["text"] == "Hi"
+    assert summary["cost_usd"]["llm"] == 0.0033
+    assert summary["cost_usd"]["voice_platform"] == 0.01
 
 
 async def test_events_are_delivered_on_commit_and_never_on_rollback(

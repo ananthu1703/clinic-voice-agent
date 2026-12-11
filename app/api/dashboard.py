@@ -33,6 +33,7 @@ from app.models.common import utcnow
 from app.services import events
 from app.services.errors import ConflictError, NotFoundError
 from app.services.human_requests import decide_human_request
+from app.services.pricing import CallUsage, estimate_cost
 
 router = APIRouter(tags=["dashboard"])
 HEARTBEAT_SECONDS = 15
@@ -226,9 +227,12 @@ class CallSummary(BaseModel):
     turns: int
     p50_ms: int | None
     p95_ms: int | None
+    # Estimated cost at list prices (the demo runs on free tiers); None before usage was logged.
+    cost_usd: dict[str, float] | None
 
 
 class CallDetail(CallSummary):
+    usage: dict[str, Any]
     transcript: list[dict[str, Any]]
     turn_latencies: list[dict[str, float | None]]
 
@@ -254,6 +258,7 @@ def _summary(call: CallLog, patient: Patient | None) -> dict[str, Any]:
         "turns": len(totals),
         "p50_ms": _percentile_ms(totals, 0.5),  # type: ignore[arg-type]
         "p95_ms": _percentile_ms(totals, 0.95),  # type: ignore[arg-type]
+        "cost_usd": estimate_cost(CallUsage.from_dict(call.usage)) if call.usage else None,
     }
 
 
@@ -283,6 +288,7 @@ async def get_call(call_id: UUID, clinic: ClinicDep, session: SessionDep) -> Cal
         **_summary(call, patient),
         transcript=call.transcript,
         turn_latencies=call.turn_latencies,
+        usage=call.usage,
     )
 
 

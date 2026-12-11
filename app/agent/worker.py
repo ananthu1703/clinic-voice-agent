@@ -38,6 +38,7 @@ from app.db import create_engine, create_session_factory
 from app.models import Clinic
 from app.models.common import utcnow
 from app.services import calls, embeddings
+from app.services.pricing import summarize_session_usage
 
 load_dotenv()  # LiveKit plugins read their API keys from the environment
 logger = logging.getLogger("receptionist")
@@ -132,6 +133,7 @@ async def entrypoint(ctx: JobContext) -> None:
         raise RuntimeError("No clinic in the database. Run: uv run python -m app.seed")
 
     state = CallState(call_id=f"{ctx.room.name}:{uuid4().hex[:8]}")
+    call_started = datetime.now(UTC)
     llm_model = settings.claude_model if settings.llm_provider == "claude" else settings.groq_model
     async with session_factory() as db:
         await calls.start_call(
@@ -184,6 +186,13 @@ async def entrypoint(ctx: JobContext) -> None:
                 turn_latencies=[asdict(t) for t in metrics.turns],
                 patient_id=state.patient_id,
                 emergency=any(a == "staff request: urgent_symptoms" for a in state.actions),
+                usage=asdict(
+                    summarize_session_usage(
+                        session.usage.model_usage,
+                        llm_model,
+                        (datetime.now(UTC) - call_started).total_seconds(),
+                    )
+                ),
             )
 
     async def _on_shutdown() -> None:

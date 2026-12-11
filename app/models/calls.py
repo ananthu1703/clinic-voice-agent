@@ -37,3 +37,7 @@ class CallLog(SQLModel, table=True):
         default_factory=list, sa_column=Column(JSONB)
     )
     emergency: bool = False
+    # Token, audio and character counts (see app/services/pricing.py CallUsage).
+    usage: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSONB, server_default="{}")
+    )

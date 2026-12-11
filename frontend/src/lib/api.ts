@@ -50,6 +50,7 @@ export type CallSummary = {
   turns: number;
   p50_ms: number | null;
   p95_ms: number | null;
+  cost_usd: Record<"llm" | "speech_to_text" | "text_to_speech" | "voice_platform" | "total", number> | null;
 };
 
 export type CallDetail = CallSummary & {
