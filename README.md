@@ -68,7 +68,11 @@ uv run alembic upgrade head
 uv run python -m app.seed       # fake clinic, patients, slots and clinic info
 uv run fastapi dev
 
-# Frontend: http://localhost:3000 (in a second terminal)
+# Voice worker (in a second terminal; needs the API keys in .env)
+uv run python -m app.agent.worker download-files   # once
+uv run python -m app.agent.worker dev
+
+# Frontend: http://localhost:3000 (in a third terminal)
 cd frontend && nvm use && npm install && npm run dev
 ```
 

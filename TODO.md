@@ -35,9 +35,9 @@ section, so it becomes an answer to a common interview question.
 |---|---|---|---|
 | 1 | Voice latency: "Where does the time go?" | Per-stage timing (speech end → STT → LLM first token → TTS first audio), p50/p95 on the dashboard, target under 1.5 s | 2 |
 | 2 | Turn detection vs VAD | Semantic turn detector on top of VAD; measure false interruptions | 2 |
-| 3 | Barge-in | When the patient talks over the agent, cancel the LLM and TTS mid-stream; record what was actually spoken | 2 |
+| 3 | Barge-in | Interruptions on (LiveKit cancels LLM + TTS); still to verify on real calls and record what was actually spoken | 2 |
 | 4 | Slow-tool UX | Agent says a filler ("Let me check that…") while a tool runs | 2 |
-| 5 | Agent tool design and loop control | Typed tools with structured outputs, max steps per turn, retries with timeouts | 1 |
+| 5 | Agent tool design and loop control | ✅ Rules in code (verify first, 3 attempts), numbered options not ids, max 5 tool steps, behavior tests with the real LLM | 1 |
 | 6 | Concurrency / double booking | ✅ Partial unique index; race tests (book vs book, reschedule vs book) | 1 |
 | 7 | Idempotency | ✅ A retried booking returns the original (idempotency key, race-safe) | 1 |
 | 8 | Human in the loop | Risky actions → approval queue; the agent cannot bypass it (enforced in code) | 1, 3 |
@@ -53,8 +53,8 @@ section, so it becomes an answer to a common interview question.
 
 ## Phase 0: Setup
 - [x] Create folder `~/clinic-voice-agent` and a git repo
-- [ ] Create the GitHub repo `clinic-voice-agent` and push
-- [ ] Sign up and get keys: LiveKit Cloud, Deepgram, Cartesia, Groq (put them in `.env`, never commit)
+- [x] Create the GitHub repo `clinic-voice-agent` and push
+- [x] Sign up and get keys: LiveKit Cloud, Deepgram, Cartesia, Groq (put them in `.env`, never commit)
 - [x] Project skeleton: `uv` backend (FastAPI, SQLModel, Alembic), Next.js 16 frontend, `docker-compose` for Postgres + pgvector (port 5434)
 - [x] `.env.example`, `.gitignore`, a basic README with quick start
 - [x] Health endpoint with a DB check, first test, ruff lint
@@ -72,13 +72,14 @@ section, so it becomes an answer to a common interview question.
   - [x] `search_knowledge` (hybrid search + rerank; returns the section as a source; nothing when off-topic)
   - [x] `request_human` (refills, urgent symptoms, anything unsure → approval queue)
 - [x] Emergency detection in code (chest pain, can't breathe, stroke, self-harm, ...), tested for false positives
-- [ ] "No medical advice" rule in the agent prompt + eval cases (Phase 2/4)
+- [x] "No medical advice" rule in the agent prompt + behavior test
 
 ## Phase 2: Talk to it in the browser
-- [ ] LiveKit agent: speech → LLM with tools → speech
-- [ ] Browser page with a "Talk to the receptionist" button (WebRTC, free, works from India)
-- [ ] Live transcript on screen while talking
-- [ ] Handle interruptions (the patient talks over the agent) and silence
+- [x] LiveKit agent: Silero VAD → Deepgram Nova-3 → turn detector → Groq (tools) → Cartesia Sonic-3
+- [x] Browser page with a "Call the clinic" button (WebRTC), token endpoint with agent dispatch
+- [x] Live transcript on screen while talking
+- [ ] Handle interruptions (the patient talks over the agent) and silence (enabled; verify on real calls)
+- [ ] Groq free tier is 8,000 tokens/min: check real calls stay under it (prompt caching), else use Claude for demos
 - [ ] Measure and show response delay (goal: under ~1.5 s)
 
 ## Phase 3: Clinic dashboard
