@@ -23,6 +23,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked
+      # Local search models (~800 MB): download once, then reuse across runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/clinic-voice-agent/models
+          key: search-models-${{ hashFiles('app/config.py') }}
       - run: uv run ruff check .
       - run: uv run ruff format --check app tests alembic
       - run: uv run alembic upgrade head

@@ -11,6 +11,7 @@ from app.models.clinic import (
     Patient,
     Slot,
 )
+from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
 
 __all__ = [
     "Appointment",
@@ -20,6 +21,8 @@ __all__ = [
     "HumanRequest",
     "HumanRequestKind",
     "HumanRequestStatus",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
     "Patient",
     "Slot",
 ]

@@ -41,7 +41,7 @@ section, so it becomes an answer to a common interview question.
 | 6 | Concurrency / double booking | ✅ Partial unique index; race tests (book vs book, reschedule vs book) | 1 |
 | 7 | Idempotency | ✅ A retried booking returns the original (idempotency key, race-safe) | 1 |
 | 8 | Human in the loop | Risky actions → approval queue; the agent cannot bypass it (enforced in code) | 1, 3 |
-| 9 | RAG: chunking, hybrid search, stale docs | Clinic FAQ with keyword + vector search, reranking, "I don't know" when nothing matches, a doc updated mid-demo | 1 |
+| 9 | RAG: chunking, hybrid search, stale docs | ✅ Heading chunks, keyword + vector + RRF, top-5 rerank, measured cutoff → "I don't know"; atomic re-sync. Models chosen by an eval (README table) | 1 |
 | 10 | Guardrails and safety | Emergency detection, no medical advice, prompt-injection tests, identity check before personal data | 1, 4 |
 | 11 | Evals | Golden test calls, a simulated patient, rule checks + LLM-as-judge (with its limits written down), regression run in CI | 4 |
 | 12 | LLM-as-judge limits | Compare judge scores with hand labels on ~20 calls; report agreement | 4 |
@@ -63,13 +63,13 @@ section, so it becomes an answer to a common interview question.
 ## Phase 1: Clinic backend (no voice yet)
 - [x] Data models: clinic, doctors, time slots, patients, appointments, human requests (call logs come in Phase 3)
 - [x] Seed script: one fake clinic, 3 doctors, two weeks of slots, 10 fake patients (incl. twins), a third of slots booked
-- [ ] Clinic knowledge base: FAQ document (hours, insurance, parking, cancellation policy) with search
+- [x] Clinic knowledge base: 4 pages (hours, appointments & cancellation, insurance & billing, prescriptions & services), synced from `knowledge/*.md`
 - [ ] Agent tools as plain functions, with tests:
   - [x] `find_open_slots(doctor?, date range)` (service layer; agent tool wrappers in Phase 2)
   - [x] `book_appointment` (DB partial unique index: no double booking, race-tested; idempotency key)
   - [x] `reschedule_appointment` (atomic) and `cancel_appointment` (24 h policy → late flag)
   - [x] `identify_patient` (last name + date of birth; asks for first name when ambiguous; clinic-scoped)
-  - [ ] `search_clinic_info` (answers with a source)
+  - [x] `search_knowledge` (hybrid search + rerank; returns the section as a source; nothing when off-topic)
   - [x] `request_human` (refills, urgent symptoms, anything unsure → approval queue)
 - [x] Emergency detection in code (chest pain, can't breathe, stroke, self-harm, ...), tested for false positives
 - [ ] "No medical advice" rule in the agent prompt + eval cases (Phase 2/4)

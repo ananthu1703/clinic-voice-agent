@@ -1,6 +1,7 @@
 """Load a fake clinic for development and demos.
 
-    uv run python -m app.seed          # adds the demo clinic if it isn't there
+    uv run python -m app.seed          # adds the demo clinic if it isn't there,
+                                       # and syncs clinic info from knowledge/*.md
     uv run python -m app.seed --reset  # deletes all clinics first, then adds it
 
 Everything here is invented: the clinic, the doctors and the patients.
@@ -10,6 +11,7 @@ import argparse
 import asyncio
 import random
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -20,9 +22,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.config import get_settings
 from app.db import create_engine, create_session_factory
 from app.models import Appointment, Clinic, Doctor, Patient, Slot
+from app.services.knowledge import sync_folder
 from app.services.scheduling import new_confirmation_code
 
 CLINIC_NAME = "Maple Grove Family Clinic"
+KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent / "knowledge"
 TIMEZONE = "America/New_York"
 SLOT_MINUTES = 30
 OPEN_HOUR, CLOSE_HOUR, LUNCH_HOUR = 9, 17, 12
@@ -133,11 +137,15 @@ async def main(reset: bool) -> None:
             existing = (
                 await session.exec(select(Clinic.id).where(Clinic.name == CLINIC_NAME))
             ).first()
-            if existing is not None:
+            if existing is None:
+                clinic_id = await seed_demo_clinic(session)
+                print(f"Created demo clinic {CLINIC_NAME} ({clinic_id}).")
+            else:
+                clinic_id = existing
                 print(f"Demo clinic already exists ({existing}). Use --reset to rebuild it.")
-                return
-            clinic_id = await seed_demo_clinic(session)
-            print(f"Created demo clinic {CLINIC_NAME} ({clinic_id}).")
+            # Always re-sync clinic info: edited pages are updated, unchanged ones skipped.
+            report = await sync_folder(session, clinic_id=clinic_id, folder=KNOWLEDGE_DIR)
+            print("Clinic info:", {k: v for k, v in report.items() if v})
     finally:
         await engine.dispose()
 

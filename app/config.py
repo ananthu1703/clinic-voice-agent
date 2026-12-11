@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     # Clinic policy: cancelling with less notice than this is a "late cancellation".
     cancellation_notice_hours: int = 24
 
+    # Local models for clinic-info search (fastembed, ONNX on CPU, no API key).
+    # Downloaded once (~800 MB) into the cache directory. Chosen by measurement:
+    # see scripts/compare_search_models.py and the README's retrieval section.
+    embedding_model: str = "BAAI/bge-base-en-v1.5"
+    rerank_model: str = "BAAI/bge-reranker-v2-m3-int8"
+    model_cache_dir: str = "~/.cache/clinic-voice-agent/models"
+
     # Voice pipeline (Phase 2).
     livekit_url: str | None = None
     livekit_api_key: SecretStr | None = None
