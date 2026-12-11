@@ -29,7 +29,7 @@ export default function Home() {
           <p>Emily Carter</p>
           <p className="text-zinc-500">Born April 12, 1988</p>
           <p className="mt-2 text-xs text-zinc-500">
-            All clinic and patient data is fake. Calls are not recorded.
+            All clinic and patient data is fake. Audio is not stored; call transcripts appear on the staff dashboard.
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">

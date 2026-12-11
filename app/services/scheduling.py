@@ -20,6 +20,7 @@ from app.models import Appointment, AppointmentStatus, Doctor, Patient, Slot
 from app.models.common import utcnow
 from app.services.db_errors import violated_constraint
 from app.services.errors import ConflictError, NotFoundError, SlotUnavailableError
+from app.services.events import notify
 
 # No 0/O or 1/I/L: the code is read aloud over the phone.
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -211,6 +212,7 @@ async def book_appointment(
         )
         session.add(appointment)
         try:
+            await notify(session, "appointments")
             await session.commit()
             return appointment
         except IntegrityError as exc:
@@ -251,6 +253,7 @@ async def cancel_appointment(
     appointment.status = AppointmentStatus.CANCELLED
     appointment.cancelled_at = now
     appointment.late_cancellation = slot.starts_at - now < notice
+    await notify(session, "appointments")
     await session.commit()
     return appointment
 
@@ -290,6 +293,7 @@ async def reschedule_appointment(
     )
     session.add(new)
     try:
+        await notify(session, "appointments")
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()  # the old appointment is booked again

@@ -1,5 +1,6 @@
 """Database tables. Import every model module here so Alembic sees all tables."""
 
+from app.models.calls import CallLog, CallStatus
 from app.models.clinic import (
     Appointment,
     AppointmentStatus,
@@ -16,6 +17,8 @@ from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
 __all__ = [
     "Appointment",
     "AppointmentStatus",
+    "CallLog",
+    "CallStatus",
     "Clinic",
     "Doctor",
     "HumanRequest",

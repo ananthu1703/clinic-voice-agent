@@ -11,7 +11,9 @@ the caller talks over Maya, her speech and the pending generation are cancelled.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -35,7 +37,7 @@ from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.models import Clinic
 from app.models.common import utcnow
-from app.services import embeddings
+from app.services import calls, embeddings
 
 load_dotenv()  # LiveKit plugins read their API keys from the environment
 logger = logging.getLogger("receptionist")
@@ -55,9 +57,19 @@ class TurnLatency:
 @dataclass
 class CallMetrics:
     turns: list[TurnLatency] = field(default_factory=list)
+    transcript: list[dict[str, Any]] = field(default_factory=list)
     _pending: TurnLatency = field(default_factory=TurnLatency)
 
     def on_item(self, item: llm.ChatMessage) -> None:
+        if item.role in ("user", "assistant") and item.text_content:
+            self.transcript.append(
+                {
+                    "role": item.role,
+                    "text": item.text_content,
+                    "at": datetime.fromtimestamp(item.created_at, UTC).isoformat(),
+                    "interrupted": item.interrupted,
+                }
+            )
         m = item.metrics
         if item.role == "user":
             self._pending = TurnLatency(
@@ -112,7 +124,6 @@ server = AgentServer(setup_fnc=prewarm)
 async def entrypoint(ctx: JobContext) -> None:
     settings = get_settings()
     engine = create_engine(settings.database_url)
-    ctx.add_shutdown_callback(engine.dispose)
     session_factory = create_session_factory(engine)
 
     async with session_factory() as db:
@@ -121,6 +132,15 @@ async def entrypoint(ctx: JobContext) -> None:
         raise RuntimeError("No clinic in the database. Run: uv run python -m app.seed")
 
     state = CallState(call_id=f"{ctx.room.name}:{uuid4().hex[:8]}")
+    llm_model = settings.claude_model if settings.llm_provider == "claude" else settings.groq_model
+    async with session_factory() as db:
+        await calls.start_call(
+            db,
+            clinic_id=clinic.id,
+            call_id=state.call_id,
+            room_name=ctx.room.name,
+            llm_model=llm_model,
+        )
     toolbox = ClinicToolbox(session_factory, clinic, state)
     metrics = CallMetrics()
 
@@ -141,7 +161,8 @@ async def entrypoint(ctx: JobContext) -> None:
         if isinstance(event.item, llm.ChatMessage):
             metrics.on_item(event.item)
 
-    async def _log_call_summary() -> None:
+    async def _save_call() -> None:
+        """Runs when the call ends (caller hung up or the job stopped)."""
         totals = sorted(t.total for t in metrics.turns if t.total is not None)
         if totals:
             p50 = totals[len(totals) // 2]
@@ -154,8 +175,26 @@ async def entrypoint(ctx: JobContext) -> None:
                 _ms(p95),
                 state.actions,
             )
+        async with session_factory() as db:
+            await calls.end_call(
+                db,
+                call_id=state.call_id,
+                transcript=metrics.transcript,
+                actions=state.actions,
+                turn_latencies=[asdict(t) for t in metrics.turns],
+                patient_id=state.patient_id,
+                emergency=any(a == "staff request: urgent_symptoms" for a in state.actions),
+            )
 
-    ctx.add_shutdown_callback(_log_call_summary)
+    async def _on_shutdown() -> None:
+        # LiveKit runs shutdown callbacks concurrently, so ordering lives in one callback:
+        # the connection pool must outlive the save.
+        try:
+            await _save_call()
+        finally:
+            await engine.dispose()
+
+    ctx.add_shutdown_callback(_on_shutdown)
 
     await session.start(
         agent=Receptionist(toolbox, build_instructions(clinic, utcnow())), room=ctx.room
