@@ -96,12 +96,12 @@ section, so it becomes an answer to a common interview question.
 - [ ] Results table in the README: the free Groq models compared (gpt-oss-120b vs gpt-oss-20b vs qwen3.8-27b) — no paid keys
 - [x] Privacy: identity check before showing appointment details; no audio stored by default; HIPAA section in README
 
-## Phase 5: Real phone number (the "wow" moment)
+## Phase 5: Real phone number — DEFERRED (decided 2026-12-12: the demo video uses browser calls)
 - [ ] Connect the free LiveKit US number (Twilio is the backup)
 - [ ] Same agent answers phone calls
 - [ ] Test calls (use a free calling app, or ask a US friend)
 
-## Phase 6: Connect to AgentOS (optional)
+## Phase 6: Connect to AgentOS — DEFERRED (decided 2026-12-12; after the first LinkedIn post)
 - [ ] Setting `AGENTOS_MCP_URL`: when set, approvals go to AgentOS instead of the local queue
 - [ ] Approval decision in AgentOS flows back to the clinic dashboard
 
