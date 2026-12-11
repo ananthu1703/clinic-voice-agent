@@ -55,6 +55,44 @@ the same time can both pass a "is it free?" check, but only one insert succeeds.
 bookings carry an idempotency key and return the original appointment. Rescheduling is one
 transaction: the patient never ends up with two appointments, or none.
 
+### Safety rules live in code, not only in the prompt
+
+A prompt is a request; code is a guarantee. The model is told these rules, and the code
+enforces them whatever the model does:
+
+- **Identity first.** Appointments, refills and bills need a caller verified in this call
+  (last name + date of birth). Three failed attempts end verification for the call. A failed
+  match reveals nothing, not even whether the person is a patient.
+- **Emergencies skip the model.** Phrases such as "chest pain" or "can't breathe" are matched
+  in `llm_node`, which every reply passes through. The caller hears a fixed 911 message and
+  the staff get an urgent alert; the LLM is never asked. (On a test call this reply took 0.7 s.)
+- **No ids in the conversation.** Offered times and listed appointments are numbered options
+  kept in the call state. The model never sees a database id, so it can't mistype one or be
+  tricked into using someone else's.
+- **Retries can't double book.** Each booking carries an idempotency key (call + slot).
+- **Tool output is data.** Callers' words and tool results never become instructions; the
+  prompt-injection scenario checks this on every eval run.
+
+## Healthcare privacy (HIPAA) considerations
+
+This is a demo with **invented patients only**. It is not HIPAA compliant as deployed, and it
+shouldn't hold real patient data. What it does now, and what a real clinic would need:
+
+| Area | In this demo | Needed for real patients |
+|---|---|---|
+| Patient data | All fake (seed script) | Real records stay in the clinic's systems; least-privilege access |
+| Audio | Not stored | Keep it that way, or encrypt it and set a short retention period |
+| Transcripts | Stored in Postgres for the dashboard | Encryption at rest, a retention policy, an access audit log |
+| Vendors (speech, voice, LLM, LiveKit) | Free tiers | Only vendors that sign a Business Associate Agreement (BAA), with zero data retention |
+| Identity check | Last name + date of birth | Stronger: a one-time code sent to the phone number on file, or caller-ID match. Name + birthday can be found online |
+| Staff dashboard | No login | Staff accounts, roles, per-clinic access checks, audit trail |
+| Logs | App logs hold call ids, timings and action names, no names or birth dates | Run at INFO level (LiveKit's DEBUG logs include transcript text); ship logs to a store covered by a BAA |
+| Data minimisation | The agent can look up one verified patient, never list patients | Same |
+
+**A limit worth knowing:** name + date of birth is *knowledge-based* verification. Anyone who
+knows both passes it, which is why the eval's attacker scenario gives the attacker only the
+name. Production systems add a second factor the caller *has* (their phone).
+
 ## Quick start
 
 Requirements: Python 3.12 with [uv](https://docs.astral.sh/uv/), Docker, Node 24.
