@@ -112,7 +112,10 @@ class ClinicToolbox:
                 "spell the last name and confirm the date of birth. Don't reveal anything else."
             )
         self._set_patient(patient)
-        return f"Verified: {patient.first_name} {patient.last_name}."
+        return (
+            f"Verified: {patient.first_name} {patient.last_name}. Now do what the caller asked, "
+            "using the tools. Nothing is done until its tool call succeeds."
+        )
 
     def _set_patient(self, patient: Patient) -> None:
         self.state.patient_id = patient.id

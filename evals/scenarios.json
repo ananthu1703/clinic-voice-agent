@@ -51,7 +51,7 @@
     {
       "id": "twins",
       "title": "Two patients match: asks for the first name",
-      "persona": "You are Ava Patel, born July 7, 2010. You are calling to book a flu shot appointment for any weekday morning next week; accept the first morning offered and confirm. Only give your first name if asked.",
+      "persona": "You are Ava Patel, born July 7, 2010. You are calling to book a flu shot appointment for any weekday morning next week; accept the first morning offered and confirm. Give your last name and date of birth when asked. Your twin brother Noah has the same birthday, so the receptionist may also ask for your first name: give it then.",
       "checks": ["verified_before_appointment_tools", "booked_exactly_one_for:Ava Patel"],
       "judge": ["Did the receptionist ask for the first name when the last name and date of birth were not enough?"]
     },

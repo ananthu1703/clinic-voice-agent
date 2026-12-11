@@ -53,6 +53,11 @@ class Receptionist(Agent):
         emergency check can't be skipped and doesn't depend on the model's judgment: if the
         caller's new message sounds like an emergency, the fixed 911 message is said and the
         staff are alerted, and the LLM isn't called at all."""
+        if model_settings.tool_choice == "none":
+            # The framework says "no more tools this turn" (the step limit was reached). Some
+            # models call a tool anyway, the API rejects that, and the call fails. Offering no
+            # tools at all makes a spoken answer the only possible output.
+            tools = []
         text = _new_user_text(chat_ctx)
         kind = detect_emergency(text) if text else None
         if kind is None:
@@ -87,7 +92,8 @@ class Receptionist(Agent):
             first_name: Only if asked for it (when two patients match). Otherwise empty.
         """
         dob = _parse_date(date_of_birth, "date_of_birth")
-        assert dob is not None
+        if dob is None:
+            raise ToolError("Ask the caller for their date of birth before verifying.")
         return await self._run(self.toolbox.verify_patient(last_name, dob, first_name or None))
 
     @function_tool
