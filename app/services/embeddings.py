@@ -65,7 +65,11 @@ async def rerank(query: str, texts: list[str]) -> list[float]:
     return await asyncify(run)() if texts else []
 
 
+def load_models() -> None:
+    """Load both models and run them once (synchronously), so the first query is fast."""
+    next(iter(_embedder().query_embed(["warm up"])))
+    list(_reranker().rerank("warm up", ["warm up"]))
+
+
 async def warm_up() -> None:
-    """Load both models and run them once, so the first real query is fast."""
-    await embed_query("warm up")
-    await rerank("warm up", ["warm up"])
+    await asyncify(load_models)()
