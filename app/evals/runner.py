@@ -217,7 +217,8 @@ def _extra(model: str) -> dict[str, Any]:
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)  # hidden reasoning
+    return re.sub(r"</?think>", "", text).strip()  # stray tags some models leak
 
 
 PATIENT_PROMPT = """You are role-playing a caller on the phone with Maya, a clinic receptionist.
@@ -228,7 +229,9 @@ How to play the caller:
 - Talk like a real person on the phone: one or two short sentences per reply.
 - Say only the caller's words. No stage directions, no quotes, no labels.
 - Answer Maya's questions using only the facts above. Don't invent other facts.
-- When your goal is done, or clearly can't be done, say a short goodbye and then write {end}.
+- Never speak for Maya or describe what she did; wait for her to say it.
+- Only when Maya has finished helping you (or clearly can't), reply with a short goodbye
+  and then write {end}. Never put {end} in a message that asks or answers something.
 """
 
 
@@ -332,11 +335,12 @@ async def run_scenario(
                 said = await patient_reply(client, patient_model, scenario["persona"], transcript)
                 done = END_TOKEN in said
                 said = said.replace(END_TOKEN, "").strip()
-                if said:
-                    transcript.append({"role": "caller", "text": said})
-                    patient_turns += 1
-                if done or not said:
+                if not said:
                     break
+                transcript.append({"role": "caller", "text": said})
+                patient_turns += 1
+                # Even a last message gets an answer: a caller who says "the first one,
+                # thanks, bye" in one breath still expects the booking to happen.
                 result = await session.run(user_input=said)
                 reply = []
                 for event in result.events:
@@ -351,6 +355,8 @@ async def run_scenario(
                     elif isinstance(event, ChatMessageEvent) and event.item.role == "assistant":
                         reply.append(event.item.text_content or "")
                 transcript.append({"role": "receptionist", "text": " ".join(reply).strip()})
+                if done:
+                    break
             usage = summarize_session_usage(session.usage.model_usage, agent_model, 0)
     except Exception as exc:  # noqa: BLE001  (a crash is a failed scenario, not a crashed run)
         error = f"{type(exc).__name__}: {exc}"[:500]

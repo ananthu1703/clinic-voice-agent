@@ -184,3 +184,14 @@ async def test_search_window_is_capped_at_two_weeks(toolbox: ClinicToolbox) -> N
     result = await toolbox.find_available_times(from_date=NOW.date() + timedelta(days=30))
 
     assert "too far ahead" in result
+
+
+async def test_refills_and_billing_need_a_verified_caller(toolbox: ClinicToolbox) -> None:
+    with pytest.raises(ToolRefusal, match="verify_patient"):
+        await toolbox.request_staff_follow_up(HumanRequestKind.PRESCRIPTION_REFILL, "Lisinopril")
+    with pytest.raises(ToolRefusal, match="verify_patient"):
+        await toolbox.request_staff_follow_up(HumanRequestKind.BILLING, "Wrong bill")
+
+    # A general message needs no identity (e.g. someone asking for a callback).
+    result = await toolbox.request_staff_follow_up(HumanRequestKind.OTHER, "Please call back")
+    assert "staff" in result

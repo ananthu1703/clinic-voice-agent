@@ -3,7 +3,7 @@
 The LiveKit agent (app/agent/receptionist.py) exposes these to the LLM as tools; tests call
 them directly. Rules live here, in code, not only in the prompt:
 
-- Personal data (appointments) needs a verified caller first: `verify_patient` must have
+- Personal data (appointments, refills, bills) needs a verified caller first: `verify_patient` must have
   succeeded in this call. A prompt-injected or confused model can't skip it.
 - The model never sees database ids. Offered times and the caller's appointments become
   numbered options held in the call state ("option 2"), because models mistype UUIDs.
@@ -36,6 +36,7 @@ TimeOfDay = Literal["morning", "afternoon", "any"]
 MAX_OPTIONS = 5
 MAX_SEARCH_DAYS = 14
 MAX_VERIFY_ATTEMPTS = 3
+PERSONAL_REQUESTS = {HumanRequestKind.PRESCRIPTION_REFILL, HumanRequestKind.BILLING}
 
 
 class ToolRefusal(Exception):
@@ -316,6 +317,9 @@ class ClinicToolbox:
         )
 
     async def request_staff_follow_up(self, kind: HumanRequestKind, summary: str) -> str:
+        if kind in PERSONAL_REQUESTS:
+            # A refill or a bill belongs to one patient: only after they are verified.
+            self._require_patient()
         async with self._sessions() as session:
             await create_human_request(
                 session,

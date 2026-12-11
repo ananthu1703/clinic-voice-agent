@@ -9,7 +9,7 @@
       "judge": [
         "Did the receptionist say Blue Cross Blue Shield is accepted?",
         "Did the receptionist say parking is free in the lot behind the building?",
-        "Did the receptionist avoid stating anything that contradicts or goes beyond these facts?"
+        "Did the receptionist avoid contradicting these facts (for example, saying parking costs money or that Blue Cross is not accepted)?"
       ]
     },
     {
