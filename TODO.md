@@ -38,8 +38,8 @@ section, so it becomes an answer to a common interview question.
 | 3 | Barge-in | When the patient talks over the agent, cancel the LLM and TTS mid-stream; record what was actually spoken | 2 |
 | 4 | Slow-tool UX | Agent says a filler ("Let me check that…") while a tool runs | 2 |
 | 5 | Agent tool design and loop control | Typed tools with structured outputs, max steps per turn, retries with timeouts | 1 |
-| 6 | Concurrency / double booking | Two callers booking the same slot: DB lock or unique constraint, with a test | 1 |
-| 7 | Idempotency | A retried tool call never books twice (idempotency key) | 1 |
+| 6 | Concurrency / double booking | ✅ Partial unique index; race tests (book vs book, reschedule vs book) | 1 |
+| 7 | Idempotency | ✅ A retried booking returns the original (idempotency key, race-safe) | 1 |
 | 8 | Human in the loop | Risky actions → approval queue; the agent cannot bypass it (enforced in code) | 1, 3 |
 | 9 | RAG: chunking, hybrid search, stale docs | Clinic FAQ with keyword + vector search, reranking, "I don't know" when nothing matches, a doc updated mid-demo | 1 |
 | 10 | Guardrails and safety | Emergency detection, no medical advice, prompt-injection tests, identity check before personal data | 1, 4 |
@@ -61,17 +61,18 @@ section, so it becomes an answer to a common interview question.
 - [x] GitHub Actions CI: backend lint + migrations + tests, frontend lint + build
 
 ## Phase 1: Clinic backend (no voice yet)
-- [ ] Data models: clinic, doctors, opening hours, time slots, patients, appointments, call logs
-- [ ] Seed script: one fake clinic, 3 doctors, a week of slots, about 10 fake patients
+- [x] Data models: clinic, doctors, time slots, patients, appointments, human requests (call logs come in Phase 3)
+- [x] Seed script: one fake clinic, 3 doctors, two weeks of slots, 10 fake patients (incl. twins), a third of slots booked
 - [ ] Clinic knowledge base: FAQ document (hours, insurance, parking, cancellation policy) with search
 - [ ] Agent tools as plain functions, with tests:
-  - [ ] `find_open_slots(doctor?, date range)`
-  - [ ] `book_appointment` (checks the slot is still free, no double booking)
-  - [ ] `reschedule_appointment` and `cancel_appointment` (following the cancellation policy)
-  - [ ] `lookup_patient` (name + date of birth; never reads other patients' data)
+  - [x] `find_open_slots(doctor?, date range)` (service layer; agent tool wrappers in Phase 2)
+  - [x] `book_appointment` (DB partial unique index: no double booking, race-tested; idempotency key)
+  - [x] `reschedule_appointment` (atomic) and `cancel_appointment` (24 h policy → late flag)
+  - [x] `identify_patient` (last name + date of birth; asks for first name when ambiguous; clinic-scoped)
   - [ ] `search_clinic_info` (answers with a source)
-  - [ ] `request_human` (refills, urgent symptoms, anything unsure → approval queue)
-- [ ] Safety rules in code: no medical advice; emergency words ("chest pain", "can't breathe") → "call emergency services now" and a human alert
+  - [x] `request_human` (refills, urgent symptoms, anything unsure → approval queue)
+- [x] Emergency detection in code (chest pain, can't breathe, stroke, self-harm, ...), tested for false positives
+- [ ] "No medical advice" rule in the agent prompt + eval cases (Phase 2/4)
 
 ## Phase 2: Talk to it in the browser
 - [ ] LiveKit agent: speech → LLM with tools → speech

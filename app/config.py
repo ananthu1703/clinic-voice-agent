@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     database_url: str = "postgresql+asyncpg://clinic:clinic@localhost:5434/clinic"
 
+    # Clinic policy: cancelling with less notice than this is a "late cancellation".
+    cancellation_notice_hours: int = 24
+
     # Voice pipeline (Phase 2).
     livekit_url: str | None = None
     livekit_api_key: SecretStr | None = None

@@ -1,4 +1,25 @@
-"""Database tables. Import every model module here so Alembic sees all tables.
+"""Database tables. Import every model module here so Alembic sees all tables."""
 
-Phase 1 adds: clinic, doctor, slot, patient, appointment, call log.
-"""
+from app.models.clinic import (
+    Appointment,
+    AppointmentStatus,
+    Clinic,
+    Doctor,
+    HumanRequest,
+    HumanRequestKind,
+    HumanRequestStatus,
+    Patient,
+    Slot,
+)
+
+__all__ = [
+    "Appointment",
+    "AppointmentStatus",
+    "Clinic",
+    "Doctor",
+    "HumanRequest",
+    "HumanRequestKind",
+    "HumanRequestStatus",
+    "Patient",
+    "Slot",
+]
