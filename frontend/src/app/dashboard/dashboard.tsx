@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -88,9 +87,6 @@ export function Dashboard() {
             </span>
           )}
           <span className="text-zinc-500">{connected ? "Live updates on" : "Reconnecting…"}</span>
-          <Link href="/" className="rounded-full border border-zinc-300 px-3 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
-            📞 Call the clinic
-          </Link>
         </div>
       </header>
 

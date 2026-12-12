@@ -167,7 +167,7 @@ cp .env.example .env
 docker compose up -d             # Postgres with pgvector, on port 5434
 uv run alembic upgrade head
 uv run python -m app.seed       # fake clinic, patients, slots and clinic info
-uv run fastapi dev
+uv run uvicorn app.main:app --reload --timeout-graceful-shutdown 2
 
 # Voice worker (in a second terminal; needs the API keys in .env)
 uv run python -m app.agent.worker download-files   # once
@@ -178,6 +178,9 @@ cd frontend && nvm use && npm install && npm run dev
 ```
 
 Check it works: `curl localhost:8000/api/v1/health` returns `{"status":"ok","database":"ok"}`.
+
+The shutdown timeout matters in development: an open dashboard keeps a live-updates stream
+open, and without a limit a code reload waits for it forever.
 
 ## Tests
 

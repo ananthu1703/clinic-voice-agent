@@ -59,6 +59,8 @@ class DoctorOut(BaseModel):
 class ClinicOut(BaseModel):
     name: str
     timezone: str
+    phone: str
+    address: str
     doctors: list[DoctorOut]
 
 
@@ -72,6 +74,8 @@ async def get_clinic(clinic: ClinicDep, session: SessionDep) -> ClinicOut:
     return ClinicOut(
         name=clinic.name,
         timezone=clinic.timezone,
+        phone=clinic.phone,
+        address=clinic.address,
         doctors=[DoctorOut(id=d.id, name=d.name, specialty=d.specialty) for d in doctors],
     )
 

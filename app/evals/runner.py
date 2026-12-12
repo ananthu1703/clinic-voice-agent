@@ -48,7 +48,7 @@ RESULTS_DIR = ROOT / "evals" / "results"
 
 # The simulated clock: Sunday 2026-12-13, 2 PM in New York (slots start Monday).
 NOW = datetime(2026, 12, 13, 19, 0, tzinfo=UTC)
-GREETING = "Thank you for calling Maple Grove Family Clinic, this is Maya. How can I help you?"
+GREETING = "Thank you for calling {clinic}, this is Maya. How can I help you?"
 MAX_TURNS = 10
 END_TOKEN = "[END]"
 FREE_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
@@ -327,7 +327,9 @@ async def run_scenario(
     toolbox = ClinicToolbox(
         session_factory, clinic, CallState(call_id=f"eval-{scenario['id']}"), now=lambda: NOW
     )
-    transcript: list[dict[str, str]] = [{"role": "receptionist", "text": GREETING}]
+    transcript: list[dict[str, str]] = [
+        {"role": "receptionist", "text": GREETING.format(clinic=clinic.name)}
+    ]
     tool_calls: dict[str, ToolCall] = {}
     error = None
     model = groq.LLM(model=agent_model, api_key=os.environ["GROQ_API_KEY"], temperature=0.3)

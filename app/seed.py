@@ -25,7 +25,7 @@ from app.models import Appointment, Clinic, Doctor, Patient, Slot
 from app.services.knowledge import sync_folder
 from app.services.scheduling import new_confirmation_code
 
-CLINIC_NAME = "Maple Grove Family Clinic"
+CLINIC_NAME = "Anan's Family Clinic"
 KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent / "knowledge"
 TIMEZONE = "America/New_York"
 SLOT_MINUTES = 30
@@ -83,7 +83,7 @@ async def seed_demo_clinic(session: AsyncSession, *, today: date | None = None) 
         name=CLINIC_NAME,
         timezone=TIMEZONE,
         phone="+1-555-0100",
-        address="120 Maple Grove Ave, Springfield",
+        address="120 Lakeview Ave, Springfield",
     )
     session.add(clinic)
     # Flush in dependency order: the models have no ORM relationships, so SQLAlchemy

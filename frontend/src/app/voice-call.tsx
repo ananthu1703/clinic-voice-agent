@@ -72,9 +72,11 @@ export function VoiceCall() {
               disabled={status === "connecting"}
               className="rounded-full bg-emerald-600 px-6 py-3 font-medium text-white shadow hover:bg-emerald-700 disabled:opacity-60"
             >
-              {status === "connecting" ? "Connecting…" : "📞 Call the clinic"}
+              {status === "connecting" ? "Connecting…" : "Call now"}
             </button>
-            <p className="text-sm text-zinc-500">Your browser will ask to use the microphone.</p>
+            <p className="text-sm text-zinc-500">
+              Calls are answered by Maya, our AI assistant. Your browser will ask for the microphone.
+            </p>
             {error && <p className="text-sm text-red-600">{error}</p>}
           </div>
         )}
@@ -96,7 +98,7 @@ function InCall({ onEnd }: { onEnd: () => void }) {
       <div className="flex items-center gap-5 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
         <BarVisualizer state={state} track={audioTrack} barCount={7} className="voice-bars" />
         <div className="flex-1">
-          <p className="font-medium">Maya · Receptionist</p>
+          <p className="font-medium">Maya · Front desk</p>
           <p className="text-sm text-zinc-500" aria-live="polite">
             {STATE_LABEL[state] ?? state}
           </p>
@@ -122,7 +124,7 @@ function Transcript() {
   }, [transcriptions]);
 
   if (transcriptions.length === 0) {
-    return <p className="text-sm text-zinc-500">The conversation will appear here.</p>;
+    return <p className="text-sm text-zinc-500">Live captions will appear here.</p>;
   }
   return (
     <div className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-900">
