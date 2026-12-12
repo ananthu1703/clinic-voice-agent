@@ -25,18 +25,18 @@ SAMPLE_SIZE = 20
 SEED = 7
 
 
-def latest_runs() -> list[dict]:
-    """The newest result file per model (ignoring the baseline folder)."""
+def latest_runs(folder: Path) -> list[dict]:
+    """The newest result file per model in `folder`."""
     newest: dict[str, Path] = {}
-    for path in sorted(Path(p) for p in glob.glob(str(RESULTS / "*.json"))):
+    for path in sorted(Path(p) for p in glob.glob(str(folder / "*.json"))):
         model = json.loads(path.read_text())["model"]
         newest[model] = path
     return [json.loads(p.read_text()) | {"_file": p.name} for p in newest.values()]
 
 
-def export() -> None:
+def export(folder: Path) -> None:
     items = []
-    for run in latest_runs():
+    for run in latest_runs(folder):
         for result in run["results"]:
             for i, judged in enumerate(result["judge"]):
                 items.append(
@@ -152,8 +152,9 @@ def score(labels_path: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("export")
+    exporter = sub.add_parser("export")
+    exporter.add_argument("--folder", type=Path, default=RESULTS, help="results folder")
     scorer = sub.add_parser("score")
     scorer.add_argument("labels", type=Path)
     args = parser.parse_args()
-    export() if args.command == "export" else score(args.labels)
+    export(args.folder) if args.command == "export" else score(args.labels)
