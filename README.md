@@ -120,7 +120,8 @@ Round 2 in detail. Cost is the LLM part of a call at Groq's list prices (the dem
 | `qwen3.8-27b` | 7/11 | 19/24 | 11/12 | 10,296 | $0.0089 |
 
 The weakest model was also the most expensive per call: its output tokens cost more than
-5× gpt-oss-120b's. Bigger was not slower to pay for here; it was cheaper per working call.
+5× gpt-oss-120b's. gpt-oss-20b is the cheapest, at about a third of gpt-oss-120b's cost, but
+fails more scenarios, so the calls use gpt-oss-120b.
 
 Limits worth knowing: each scenario ran once per round (LLMs vary between runs, so a single
 pass or fail is a signal, not a rate), and the free tier allows 200,000 tokens a day per
