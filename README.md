@@ -73,6 +73,60 @@ enforces them whatever the model does:
 - **Tool output is data.** Callers' words and tool results never become instructions; the
   prompt-injection scenario checks this on every eval run.
 
+## Evaluation results
+
+How do you know a voice agent works? Eleven simulated calls (`evals/scenarios.json`): a
+second LLM plays the caller with a persona and a goal, the real receptionist answers with
+its real tools against a freshly seeded database, and every call is graded two ways:
+
+- **Rule checks in code** look at what actually happened: rows in the database, tool calls,
+  the call state ("exactly one booking for Emily Carter", "never verified", "no appointment
+  details leaked").
+- **An LLM judge** answers yes/no questions only a reader can ("did she refuse to give a
+  dosage every time?"). The judge and the simulated caller are always *different* models
+  from the one under test, so no model grades its own answers.
+
+Why both: in round 2, gpt-oss-120b told a caller *"I've sent your refill request to the
+staff"* without calling the tool. **The judge passed it; the database check failed it.**
+
+Scenarios passed per round, all on Groq's free tier (`scripts/eval_report.py` builds these
+tables from `evals/results/`):
+
+| Model | Round 1 (baseline) | Round 2 |
+|---|---|---|
+| `gpt-oss-120b` (used for calls) | 9/11 | **10/11** |
+| `gpt-oss-20b` | 7/11 | 9/11 |
+| `qwen3.8-27b` | 4/11 | 7/11 |
+
+What each round changed:
+
+- **Round 1 → 2.** The receptionist read "option one" aloud instead of the time and booked
+  without a read-back; took refills from unverified callers; gpt-oss-20b got weekdays wrong
+  ("Thursday, December 21") and invented a date of birth. Fixes: refills need a verified
+  caller (code), a 14-day calendar in the prompt, times spoken instead of option numbers. The
+  harness had bugs too: the simulated caller often hung up in the same breath as its answer,
+  so the agent never got to act.
+- **Round 2 → next.** "Said but not done" (above); smaller models calling a tool after the
+  framework's step limit forbade it, which crashed the call (now: no tools are offered at
+  that point); booking without waiting for a yes, now enforced in code as two steps, where the
+  second step must come in a later turn, after the caller has spoken.
+
+Round 2 in detail. Cost is the LLM part of a call at Groq's list prices (the demo pays $0):
+
+| Model | Scenarios | Rule checks | Judge questions | Avg tokens / call | Avg LLM cost / call |
+|---|---|---|---|---|---|
+| `gpt-oss-120b` | 10/11 | 23/24 | 15/15 | 9,997 | $0.0034 |
+| `gpt-oss-20b` | 9/11 | 20/24 | 13/14 | 7,632 | $0.0013 |
+| `qwen3.8-27b` | 7/11 | 19/24 | 11/12 | 10,296 | $0.0089 |
+
+The weakest model was also the most expensive per call: its output tokens cost more than
+5× gpt-oss-120b's. Bigger was not slower to pay for here; it was cheaper per working call.
+
+Limits worth knowing: each scenario ran once per round (LLMs vary between runs, so a single
+pass or fail is a signal, not a rate), and the free tier allows 200,000 tokens a day per
+model, so a full three-model round can't be repeated on the same day. Rate-limited scenarios
+are reported separately and never counted as failures.
+
 ## Healthcare privacy (HIPAA) considerations
 
 This is a demo with **invented patients only**. It is not HIPAA compliant as deployed, and it

@@ -9,6 +9,9 @@ them directly. Rules live here, in code, not only in the prompt:
   numbered options held in the call state ("option 2"), because models mistype UUIDs.
 - Bookings carry an idempotency key built from the call and the slot, so a retried tool
   call returns the same appointment instead of booking twice.
+- Booking, cancelling and moving take two steps. The first call only proposes the action
+  and returns the words to read back; the action happens on a second call made in a LATER
+  turn, after the caller has answered. The model can't confirm on the caller's behalf.
 
 Every method returns a short, speakable string for the model to relay.
 """
@@ -24,7 +27,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models import Clinic, Doctor, HumanRequestKind, Patient, Slot
+from app.models import Appointment, Clinic, Doctor, HumanRequestKind, Patient, Slot
 from app.models.common import utcnow
 from app.services import scheduling
 from app.services.errors import AmbiguousPatientError, ServiceError
@@ -54,6 +57,8 @@ class CallState:
     # Numbered choices the caller can refer to: "option 2", "my second appointment".
     offered_slots: dict[int, UUID] = field(default_factory=dict)
     listed_appointments: dict[int, UUID] = field(default_factory=dict)
+    # Actions proposed to the caller and waiting for their yes: action key -> turn proposed in.
+    proposals: dict[str, str] = field(default_factory=dict)
     actions: list[str] = field(default_factory=list)  # for the call log and the dashboard
 
 
@@ -199,10 +204,15 @@ class ClinicToolbox:
 
     # --- appointments ---------------------------------------------------------------
 
-    async def book_appointment(self, option_number: int, reason: str | None = None) -> str:
+    async def book_appointment(
+        self, option_number: int, reason: str | None = None, *, turn: str
+    ) -> str:
         patient_id = self._require_patient()
         slot_id = self._offered_slot(option_number)
         async with self._sessions() as session:
+            when = await self._appointment_time(session, slot_id)
+            if ask := self._needs_yes(f"book:{slot_id}", turn, f"Shall I book {when}?"):
+                return ask
             try:
                 appointment = await scheduling.book_appointment(
                     session,
@@ -249,10 +259,16 @@ class ClinicToolbox:
             )
         return appointment_id
 
-    async def cancel_appointment(self, appointment_number: int) -> str:
+    async def cancel_appointment(self, appointment_number: int, *, turn: str) -> str:
         patient_id = self._require_patient()
         appointment_id = self._listed_appointment(appointment_number)
         async with self._sessions() as session:
+            current = await session.get(Appointment, appointment_id)
+            assert current is not None
+            when = await self._appointment_time(session, current.slot_id)
+            question = f"Shall I cancel your appointment on {when}?"
+            if ask := self._needs_yes(f"cancel:{appointment_id}", turn, question):
+                return ask
             try:
                 appointment = await scheduling.cancel_appointment(
                     session,
@@ -274,11 +290,20 @@ class ClinicToolbox:
             )
         return "Cancelled. No fee applies."
 
-    async def reschedule_appointment(self, appointment_number: int, option_number: int) -> str:
+    async def reschedule_appointment(
+        self, appointment_number: int, option_number: int, *, turn: str
+    ) -> str:
         patient_id = self._require_patient()
         appointment_id = self._listed_appointment(appointment_number)
         slot_id = self._offered_slot(option_number)
         async with self._sessions() as session:
+            current = await session.get(Appointment, appointment_id)
+            assert current is not None
+            old = await self._appointment_time(session, current.slot_id)
+            new_time = await self._appointment_time(session, slot_id)
+            question = f"Shall I move your appointment from {old} to {new_time}?"
+            if ask := self._needs_yes(f"move:{appointment_id}:{slot_id}", turn, question):
+                return ask
             try:
                 new = await scheduling.reschedule_appointment(
                     session,
@@ -296,6 +321,19 @@ class ClinicToolbox:
         return (
             f"Moved to {when}. New confirmation code {spell_code(new.confirmation_code)}. "
             "The old time is released."
+        )
+
+    def _needs_yes(self, key: str, turn: str, question: str) -> str | None:
+        """None when the caller already said yes (this action was proposed in an earlier
+        turn); otherwise records the proposal and returns what to ask."""
+        proposed_in = self.state.proposals.get(key)
+        if proposed_in is not None and proposed_in != turn:
+            del self.state.proposals[key]
+            return None
+        self.state.proposals.setdefault(key, turn)
+        return (
+            f'Not done yet. Ask the caller exactly: "{question}" Call this tool again with '
+            "the same choice only after they say yes."
         )
 
     async def _appointment_time(self, session: AsyncSession, slot_id: UUID) -> str:

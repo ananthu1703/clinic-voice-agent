@@ -63,6 +63,10 @@ def helper_models(agent_model: str) -> tuple[str, str]:
     return patient, judge
 
 
+def is_rate_limited(error: str | None) -> bool:
+    return bool(error) and ("429" in error or "rate limit" in error.lower())
+
+
 @dataclass
 class ScenarioResult:
     id: str
@@ -86,18 +90,23 @@ class EvalRun:
     judge_model: str
     started_at: str
     results: list[ScenarioResult] = field(default_factory=list)
+    aborted: str | None = None  # why the run stopped early, if it did
 
     def summary(self) -> dict[str, Any]:
-        checks = [c for r in self.results for c in r.checks]
-        judged = [j for r in self.results for j in r.judge]
+        # A scenario cut short by a rate limit says nothing about the model: it is reported
+        # separately and left out of every pass rate. Any other error is the agent's failure.
+        valid = [r for r in self.results if not is_rate_limited(r.error)]
+        checks = [c for r in valid for c in r.checks]
+        judged = [j for r in valid for j in r.judge]
         return {
-            "scenarios_passed": sum(r.passed for r in self.results),
-            "scenarios": len(self.results),
+            "scenarios_passed": sum(r.passed for r in valid),
+            "scenarios": len(valid),
             "checks_passed": sum(c["passed"] for c in checks),
             "checks": len(checks),
             "judge_passed": sum(j["passed"] for j in judged),
             "judge": len(judged),
-            "errors": sum(r.error is not None for r in self.results),
+            "errors": sum(is_rate_limited(r.error) for r in self.results),
+            "aborted": self.aborted,
             "avg_llm_cost_usd": round(
                 sum(r.llm_cost_usd for r in self.results) / max(len(self.results), 1), 5
             ),

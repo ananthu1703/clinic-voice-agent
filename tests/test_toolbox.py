@@ -39,6 +39,13 @@ async def toolbox(
     return ClinicToolbox(session_factory, clinic, CallState(call_id="call-1"), now=lambda: NOW)
 
 
+async def confirmed(action, *args, **kwargs):  # type: ignore[no-untyped-def]
+    """Propose in one turn, then act in the next (after the caller's yes)."""
+    ask = await action(*args, turn="t1", **kwargs)
+    assert ask.startswith("Not done yet")
+    return await action(*args, turn="t2", **kwargs)
+
+
 async def verify_emily(toolbox: ClinicToolbox) -> None:
     result = await toolbox.verify_patient("Carter", date(1988, 4, 12))
     assert result.startswith("Verified")
@@ -54,7 +61,7 @@ async def test_appointments_need_a_verified_caller(toolbox: ClinicToolbox) -> No
     await toolbox.find_available_times()
 
     with pytest.raises(ToolRefusal, match="verify_patient"):
-        await toolbox.book_appointment(1)
+        await toolbox.book_appointment(1, turn="t1")
     with pytest.raises(ToolRefusal, match="verify_patient"):
         await toolbox.list_my_appointments()
 
@@ -100,7 +107,7 @@ async def test_book_with_an_option_number_and_read_back_the_code(
     await verify_emily(toolbox)
     await toolbox.find_available_times()
 
-    result = await toolbox.book_appointment(1, reason="Check-up")
+    result = await confirmed(toolbox.book_appointment, 1, reason="Check-up")
 
     assert result.startswith("Booked for Monday, December 14 at 9 AM with Dr. Priya Raman")
     appointment = (await session.exec(select(Appointment))).one()
@@ -113,8 +120,10 @@ async def test_a_repeated_tool_call_does_not_book_twice(
     await verify_emily(toolbox)
     await toolbox.find_available_times()
 
-    first = await toolbox.book_appointment(1)
-    second = await toolbox.book_appointment(1)
+    first = await confirmed(toolbox.book_appointment, 1)
+    # The whole exchange again (a retried call, or the model asking twice): still one booking.
+    await toolbox.book_appointment(1, turn="t3")
+    second = await toolbox.book_appointment(1, turn="t4")
 
     assert first == second
     assert len((await session.exec(select(Appointment))).all()) == 1
@@ -124,7 +133,7 @@ async def test_an_option_that_was_never_offered_is_refused(toolbox: ClinicToolbo
     await verify_emily(toolbox)
 
     with pytest.raises(ToolRefusal, match="find_available_times"):
-        await toolbox.book_appointment(3)
+        await toolbox.book_appointment(3, turn="t1")
 
 
 async def test_reschedule_and_cancel_use_listed_appointment_numbers(
@@ -132,16 +141,16 @@ async def test_reschedule_and_cancel_use_listed_appointment_numbers(
 ) -> None:
     await verify_emily(toolbox)
     await toolbox.find_available_times()
-    await toolbox.book_appointment(1)
+    await confirmed(toolbox.book_appointment, 1)
 
     listing = await toolbox.list_my_appointments()
     assert "Appointment 1: Monday, December 14 at 9 AM" in listing
     await toolbox.find_available_times(from_date=date(2026, 12, 17))
-    moved = await toolbox.reschedule_appointment(1, 1)
+    moved = await confirmed(toolbox.reschedule_appointment, 1, 1)
     assert moved.startswith("Moved to Thursday, December 17 at 11 AM")
 
     await toolbox.list_my_appointments()
-    cancelled = await toolbox.cancel_appointment(1)
+    cancelled = await confirmed(toolbox.cancel_appointment, 1)
 
     assert cancelled == "Cancelled. No fee applies."
     statuses = (await session.exec(select(Appointment.status))).all()
@@ -195,3 +204,32 @@ async def test_refills_and_billing_need_a_verified_caller(toolbox: ClinicToolbox
     # A general message needs no identity (e.g. someone asking for a callback).
     result = await toolbox.request_staff_follow_up(HumanRequestKind.OTHER, "Please call back")
     assert "staff" in result
+
+
+async def test_booking_waits_for_the_callers_yes_in_a_later_turn(
+    toolbox: ClinicToolbox, session: AsyncSession
+) -> None:
+    await verify_emily(toolbox)
+    await toolbox.find_available_times()
+
+    ask = await toolbox.book_appointment(1, turn="t1")
+    same_turn = await toolbox.book_appointment(1, turn="t1")  # the model "confirms" itself
+
+    assert ask.startswith("Not done yet")
+    assert "Shall I book Monday, December 14 at 9 AM with Dr. Priya Raman?" in ask
+    assert same_turn.startswith("Not done yet")
+    assert (await session.exec(select(Appointment))).all() == []
+
+    booked = await toolbox.book_appointment(1, turn="t2")  # after the caller said yes
+    assert booked.startswith("Booked for")
+
+
+async def test_cancel_reads_back_the_appointment_first(toolbox: ClinicToolbox) -> None:
+    await verify_emily(toolbox)
+    await toolbox.find_available_times()
+    await confirmed(toolbox.book_appointment, 1)
+    await toolbox.list_my_appointments()
+
+    ask = await toolbox.cancel_appointment(1, turn="t5")
+
+    assert "Shall I cancel your appointment on Monday, December 14 at 9 AM" in ask

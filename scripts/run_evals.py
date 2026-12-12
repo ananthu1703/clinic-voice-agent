@@ -79,11 +79,17 @@ async def main(model: str, only: list[str] | None) -> None:
                     label = item.get("check") or item.get("question")
                     print(f"        ✗ {label}: {item.get('detail') or item.get('reason')}")
             if result.error:
-                print(f"        ✗ error: {result.error}")
+                print(f"        ! errored, not counted: {result.error}")
+                if "tokens per day" in result.error or "requests per day" in result.error:
+                    run.aborted = "Groq daily limit reached"
+                    print("\nStopping: Groq's daily limit is used up. Run again tomorrow.")
+                    break
     finally:
         await engine.dispose()
     path = save(run)
     s = run.summary()
+    if s["errors"]:
+        print(f"\n{s['errors']} scenario(s) errored and are not counted.")
     print(
         f"\n{s['scenarios_passed']}/{s['scenarios']} scenarios passed · "
         f"checks {s['checks_passed']}/{s['checks']} · judge {s['judge_passed']}/{s['judge']}"

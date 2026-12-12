@@ -126,13 +126,18 @@ class Receptionist(Agent):
     async def book_appointment(
         self, context: RunContext, option_number: int, reason: str = ""
     ) -> str:
-        """Book one of the options from find_available_times, after the caller said yes.
+        """Book one of the options from find_available_times. The first call returns the
+        question to read back; call again with the same option after the caller says yes.
 
         Args:
             option_number: The option number from find_available_times.
             reason: The reason for the visit in a few words, if the caller gave one.
         """
-        return await self._run(self.toolbox.book_appointment(option_number, reason or None))
+        return await self._run(
+            self.toolbox.book_appointment(
+                option_number, reason or None, turn=context.speech_handle.id
+            )
+        )
 
     @function_tool
     async def list_my_appointments(self, context: RunContext) -> str:
@@ -141,25 +146,31 @@ class Receptionist(Agent):
 
     @function_tool
     async def cancel_appointment(self, context: RunContext, appointment_number: int) -> str:
-        """Cancel one of the patient's appointments, after the caller confirmed.
+        """Cancel one of the patient's appointments. The first call returns the question to
+        read back; call again after the caller says yes.
 
         Args:
             appointment_number: The number from list_my_appointments.
         """
-        return await self._run(self.toolbox.cancel_appointment(appointment_number))
+        return await self._run(
+            self.toolbox.cancel_appointment(appointment_number, turn=context.speech_handle.id)
+        )
 
     @function_tool
     async def reschedule_appointment(
         self, context: RunContext, appointment_number: int, option_number: int
     ) -> str:
-        """Move an appointment to a new time, after the caller confirmed.
+        """Move an appointment to a new time. The first call returns the question to read
+        back; call again with the same choice after the caller says yes.
 
         Args:
             appointment_number: The number from list_my_appointments.
             option_number: The new time's option number from find_available_times.
         """
         return await self._run(
-            self.toolbox.reschedule_appointment(appointment_number, option_number)
+            self.toolbox.reschedule_appointment(
+                appointment_number, option_number, turn=context.speech_handle.id
+            )
         )
 
     @function_tool
