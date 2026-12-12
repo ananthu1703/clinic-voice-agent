@@ -48,6 +48,14 @@ end-to-end result, enforced by `tests/test_knowledge.py`:
 Editing a page and re-syncing replaces all its chunks in one transaction (no stale wording
 left behind); unchanged pages are skipped by content hash.
 
+### Why calls come from the browser, not a phone number
+
+The demo uses WebRTC in the browser: free, no phone line, and anyone can try it from any
+country. A US phone number costs money and international rates to call from India. The agent
+doesn't depend on how the caller arrives: in LiveKit a phone number is connected over SIP,
+which puts phone callers into the same kind of room the browser joins. Connecting one is a
+configuration step on the roadmap, not a rewrite.
+
 ### No double booking, even under races
 
 A partial unique index allows one *active* appointment per slot, so two callers racing for
